@@ -1,0 +1,406 @@
+# Todo App (Vite + React + Tailwind)
+
+This is a single-file preview and a full project scaffold for a modern, accessible To‑Do list app built with React (Vite) and Tailwind CSS. It includes features:
+
+- Add / edit / delete todos
+- Mark complete / incomplete
+- Filters (All / Active / Completed)
+- Persistent storage (localStorage)
+- Keyboard shortcuts (Enter to add, Esc to cancel edit)
+- Accessible labels and ARIA attributes
+- Responsive design using Tailwind
+
+---
+
+## File structure (paste these files into a new Vite React project)
+
+```
+package.json
+vite.config.js
+postcss.config.cjs
+tailwind.config.cjs
+index.html
+src/main.jsx
+src/App.jsx
+src/components/TodoItem.jsx
+src/index.css
+README.md
+```
+
+---
+
+### package.json
+
+```json
+{
+  "name": "todo-vite-react",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.0",
+    "postcss": "^8.4.0",
+    "tailwindcss": "^3.0.0",
+    "vite": "^4.0.0"
+  }
+}
+```
+
+---
+
+### vite.config.js
+
+```js
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+})
+```
+
+---
+
+### postcss.config.cjs
+
+```js
+module.exports = {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+}
+```
+
+---
+
+### tailwind.config.cjs
+
+```js
+module.exports = {
+  content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
+  theme: {
+    extend: {},
+  },
+  plugins: [],
+}
+```
+
+---
+
+### index.html
+
+```html
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Todo App</title>
+  </head>
+  <body class="bg-slate-50">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+```
+
+---
+
+### src/main.jsx
+
+```jsx
+import React from 'react'
+import { createRoot } from 'react-dom/client'
+import App from './App'
+import './index.css'
+
+createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+)
+```
+
+---
+
+### src/App.jsx
+
+```jsx
+import React, { useEffect, useState, useRef } from 'react'
+import TodoItem from './components/TodoItem'
+
+const STORAGE_KEY = 'todo_app_v1'
+
+export default function App() {
+  const [todos, setTodos] = useState([])
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('all') // all | active | completed
+  const inputRef = useRef(null)
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      if (raw) setTodos(JSON.parse(raw))
+    } catch (e) {
+      console.warn('Could not parse todos from localStorage', e)
+    }
+  }, [])
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(todos))
+  }, [todos])
+
+  function addTodo(e) {
+    e.preventDefault()
+    const text = query.trim()
+    if (!text) return
+    const newTodo = {
+      id: Date.now().toString(),
+      text,
+      done: false,
+      createdAt: new Date().toISOString(),
+    }
+    setTodos(prev => [newTodo, ...prev])
+    setQuery('')
+    inputRef.current?.focus()
+  }
+
+  function toggleDone(id) {
+    setTodos(prev => prev.map(t => (t.id === id ? { ...t, done: !t.done } : t)))
+  }
+
+  function deleteTodo(id) {
+    setTodos(prev => prev.filter(t => t.id !== id))
+  }
+
+  function updateTodo(id, newText) {
+    setTodos(prev => prev.map(t => (t.id === id ? { ...t, text: newText } : t)))
+  }
+
+  const filtered = todos.filter(t => {
+    if (filter === 'active') return !t.done
+    if (filter === 'completed') return t.done
+    return true
+  })
+
+  const counts = {
+    total: todos.length,
+    active: todos.filter(t => !t.done).length,
+    completed: todos.filter(t => t.done).length,
+  }
+
+  return (
+    <div className="min-h-screen flex items-start justify-center p-4">
+      <div className="w-full max-w-xl bg-white rounded-2xl shadow-lg p-6 mt-12">
+        <header className="mb-4">
+          <h1 className="text-2xl font-semibold">My Todo App</h1>
+          <p className="text-sm text-slate-500">Simple, fast, and accessible.</p>
+        </header>
+
+        <form onSubmit={addTodo} className="flex gap-2 mb-4">
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Add a new task and press Enter"
+            aria-label="Add a new task"
+            className="flex-1 p-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+            disabled={!query.trim()}
+          >
+            Add
+          </button>
+        </form>
+
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex gap-2 items-center">
+            <button
+              onClick={() => setFilter('all')}
+              className={`px-3 py-1 rounded ${filter === 'all' ? 'bg-indigo-100' : 'hover:bg-slate-100'}`}
+            >
+              All
+            </button>
+            <button
+              onClick={() => setFilter('active')}
+              className={`px-3 py-1 rounded ${filter === 'active' ? 'bg-indigo-100' : 'hover:bg-slate-100'}`}
+            >
+              Active
+            </button>
+            <button
+              onClick={() => setFilter('completed')}
+              className={`px-3 py-1 rounded ${filter === 'completed' ? 'bg-indigo-100' : 'hover:bg-slate-100'}`}
+            >
+              Completed
+            </button>
+          </div>
+
+          <div className="text-sm text-slate-600">
+            {counts.active} active • {counts.completed} done
+          </div>
+        </div>
+
+        <ul className="space-y-2">
+          {filtered.length === 0 ? (
+            <li className="text-slate-500">No tasks here — add your first task!</li>
+          ) : (
+            filtered.map(todo => (
+              <TodoItem
+                key={todo.id}
+                todo={todo}
+                onToggle={() => toggleDone(todo.id)}
+                onDelete={() => deleteTodo(todo.id)}
+                onUpdate={text => updateTodo(todo.id, text)}
+              />
+            ))
+          )}
+        </ul>
+
+        <footer className="mt-6 text-xs text-slate-500">
+          Tip: press Enter to add. Data stored locally in your browser.
+        </footer>
+      </div>
+    </div>
+  )
+}
+```
+
+---
+
+### src/components/TodoItem.jsx
+
+```jsx
+import React, { useState, useRef, useEffect } from 'react'
+
+export default function TodoItem({ todo, onToggle, onDelete, onUpdate }) {
+  const [editing, setEditing] = useState(false)
+  const [text, setText] = useState(todo.text)
+  const inputRef = useRef(null)
+
+  useEffect(() => {
+    if (editing) inputRef.current?.focus()
+  }, [editing])
+
+  function save() {
+    const newText = text.trim()
+    if (!newText) return
+    onUpdate(newText)
+    setEditing(false)
+  }
+
+  return (
+    <li className="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-50">
+      <input
+        type="checkbox"
+        checked={todo.done}
+        onChange={onToggle}
+        aria-label={`Mark ${todo.text} as ${todo.done ? 'incomplete' : 'complete'}`}
+        className="w-5 h-5"
+      />
+
+      {editing ? (
+        <div className="flex-1 flex items-center gap-2">
+          <input
+            ref={inputRef}
+            value={text}
+            onChange={e => setText(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter') save()
+              if (e.key === 'Escape') {
+                setText(todo.text)
+                setEditing(false)
+              }
+            }}
+            className="flex-1 p-2 border rounded focus:outline-none focus:ring-2 focus:ring-indigo-300"
+          />
+          <button onClick={save} className="px-3 py-1 rounded bg-green-100">Save</button>
+          <button
+            onClick={() => {
+              setText(todo.text)
+              setEditing(false)
+            }}
+            className="px-3 py-1 rounded bg-slate-100"
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className={`flex-1 ${todo.done ? 'line-through text-slate-400' : ''}`}>{todo.text}</div>
+          <div className="flex gap-2">
+            <button onClick={() => setEditing(true)} aria-label={`Edit ${todo.text}`} className="px-2 py-1 rounded hover:bg-slate-100">Edit</button>
+            <button onClick={onDelete} aria-label={`Delete ${todo.text}`} className="px-2 py-1 rounded hover:bg-slate-100">Delete</button>
+          </div>
+        </>
+      )}
+    </li>
+  )
+}
+```
+
+---
+
+### src/index.css
+
+```css
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root {
+  height: 100%;
+}
+```
+
+---
+
+### README.md (quick start)
+
+```
+# Todo App (Vite + React + Tailwind)
+
+## Setup
+
+1. Ensure Node 18+ is installed.
+2. Create a new folder and paste files from the scaffold above.
+3. Run:
+
+   npm install
+   npm run dev
+
+4. Open http://localhost:5173
+
+## Deploy
+
+- Vercel: `vercel` or connect the repo via the Vercel dashboard and it will detect Vite.
+- Netlify: `netlify deploy --prod` or connect repo.
+
+## Notes
+- The app uses localStorage for persistence. For multi-device sync, connect to a backend (Firebase, Supabase).
+- To add authentication or real-time collaboration, let me know and I can extend.
+```
+
+---
+
+If you'd like, I can:
+
+- Create a zip file ready to upload to Vercel/Netlify.
+- Push this scaffold to a GitHub repo (you'd need to give me the details or paste a repo URL).
+- Generate a CodeSandbox / StackBlitz live demo link for you.
+
+Tell me which of the above you'd like and I'll produce it next.  
+
+---
+
+*End of scaffold.*
